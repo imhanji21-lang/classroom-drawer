@@ -135,7 +135,10 @@
     box-shadow: 0 3px 4px rgba(0, 0, 0, .2), 8px 22px 28px rgba(0, 0, 0, .4);
   }
   .thumb { display: grid; place-items: center; height: 116px; font-size: 4.5rem; line-height: 1; }
-  .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 3px; }
+  .thumb.photo { height: auto !important; aspect-ratio: 1200 / 630; overflow: hidden; } /* 공유용 대표 그림의 비율 */
+  #detailThumb .photo { max-width: 26rem; margin: 1.5rem auto 0; }
+  .preview { width: 240px; max-width: 100%; margin: 8px 0; background: var(--note); border-radius: 6px; }
   .card-title { margin-top: 10px; font: 400 1.9rem/1.15 var(--hand); word-break: keep-all; overflow-wrap: anywhere; }
   .card-desc { margin: 6px 0 14px; word-break: keep-all; overflow-wrap: anywhere; }
   .card-meta { margin-top: auto; font-weight: 700; }
@@ -234,6 +237,8 @@
   .swatch:has(:focus-visible) { outline: 3px solid var(--board); outline-offset: 2px; }
   .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
   .switch input { flex: none; width: 24px; height: 24px; accent-color: var(--board); }
+  .switch input[type="radio"] { width: 20px; height: 20px; }
+  .hint { margin: 4px 0 8px; font-size: .9375rem; word-break: keep-all; }
   .form-error { margin: 0; padding: 10px 14px; font-weight: 700; color: #A3261B; background: #FDECEA; border-radius: 8px; word-break: keep-all; }
   .form .actions { margin-top: 0; }
   @media (max-width: 540px) { .form > .half { grid-column: 1 / -1; } .admin-bar strong { width: 100%; } }
@@ -440,7 +445,6 @@
     <button class="close" type="button" data-close aria-label="닫기">✕</button>
     <h2 id="editorTitle"></h2>
     <form class="form" id="editorForm" autocomplete="off" novalidate>
-      <label class="field">제목 <em>*</em> <input name="title" maxlength="100"></label>
       <div>
         <label class="field">링크(주소) <em>*</em> <input name="url" type="url" inputmode="url" maxlength="2000" placeholder="https://"></label>
         <details class="help">
@@ -451,18 +455,27 @@
           </ul>
         </details>
       </div>
+      <label class="field">제목 <em>*</em> <input name="title" maxlength="100"></label>
       <label class="field">한 줄 설명 <em>*</em> (40자 이내 권장) <input name="description" maxlength="200"></label>
       <label class="field half">종류 <em>*</em> <select name="type"></select></label>
       <label class="field half">과목 <em>*</em> <select name="subject"></select></label>
       <label class="field half">대상 학년 <input name="grade" maxlength="50" placeholder="예: 중2"></label>
       <label class="field half">소요 시간 <input name="duration" maxlength="50" placeholder="예: 10분"></label>
       <label class="field">수업 활용 팁 <textarea name="tip" maxlength="2000"></textarea></label>
+      <fieldset>
+        <legend>썸네일</legend>
+        <label class="switch"><input type="radio" name="thumb" value="auto"> 앱의 대표 그림 (자동)</label>
+        <label class="switch"><input type="radio" name="thumb" value="emoji"> 이모지</label>
+        <label class="switch"><input type="radio" name="thumb" value="image"> 내 이미지 링크</label>
+        <label class="field" id="imageField">이미지 링크 <em>*</em> <input name="imageUrl" type="url" inputmode="url" maxlength="2000" placeholder="https://"></label>
+        <div class="preview" id="thumbPreview"></div>
+        <p class="hint" id="thumbHint" role="status"></p>
+      </fieldset>
       <div>
         <label class="field">이모지 <input name="emoji" maxlength="20" placeholder="📌"></label>
         <div class="picks" id="emojiPicks" role="group" aria-label="이모지 고르기"></div>
       </div>
       <fieldset><legend>카드 색</legend><div class="picks" id="colorPicks"></div></fieldset>
-      <label class="field">이미지 링크 (없으면 비워 두세요) <input name="imageUrl" type="url" inputmode="url" maxlength="2000" placeholder="https://"></label>
       <label class="switch"><input type="checkbox" name="isPublic"> 학생과 동료에게 공개하기</label>
       <p class="form-error" id="editorError" role="alert" hidden></p>
       <div class="actions"><button class="action run" id="editorSubmit">저장하기</button></div>
@@ -509,19 +522,39 @@
     return node;
   }
 
+  // ===== 썸네일 =====
+  // 대표 그림이 없는 앱은 화면 사진을 씁니다. WordPress.com의 무료 서비스가 앱 주소를 열어 찍어 줍니다.
+  const SHOT = "https://s0.wp.com/mshots/v1/";
+  const SHOT_WIDTH = 800;
+  const shotUrl = (url) => `${SHOT}${encodeURIComponent(url)}?w=${SHOT_WIDTH}&h=450`;
+  const isOnSite = (url, sites) => {
+    const host = URL.canParse(url) ? new URL(url).hostname : "";
+    return sites.some((name) => host === name || host.endsWith("." + name));
+  };
+  // 로봇의 접속을 막아 두어 보안 확인 화면만 찍히는 사이트
+  const NO_SHOT = ["claude.ai"];
+
+  // 먼저 이모지를 보여 주고, 사진을 다 받으면 바꿉니다. 못 받으면 이모지가 그대로 남습니다.
   function makeThumb(app) {
-    const thumb = make("span", "thumb");
-    const emoji = app.emoji || "📌";
-    if (/^https:\/\//i.test(app.imageUrl)) {
-      const img = make("img");
-      img.alt = "";
-      img.onerror = () => { thumb.textContent = emoji; };
-      img.src = app.imageUrl;
-      thumb.append(img);
-    } else {
-      thumb.textContent = emoji;
-    }
+    const thumb = make("span", "thumb", app.emoji || "📌");
+    if (isHttps(app.imageUrl)) loadPhoto(thumb, app.imageUrl, 12);
     return thumb;
+  }
+  function loadPhoto(thumb, url, tries, again) {
+    const img = make("img");
+    img.alt = "";
+    // 처음 찍는 앱은 사진이 준비될 때까지 크기가 다른 임시 그림이나 오류가 오므로 잠시 뒤 다시 받습니다.
+    const retry = () => {
+      if (url.startsWith(SHOT) && tries > 1)
+        setTimeout(() => { if (thumb.isConnected) loadPhoto(thumb, url, tries - 1, true); }, 4000);
+    };
+    img.onerror = retry;
+    img.onload = () => {
+      if (url.startsWith(SHOT) && img.naturalWidth !== SHOT_WIDTH) return retry();
+      thumb.classList.add("photo");
+      thumb.replaceChildren(img);
+    };
+    img.src = again ? `${url}&r=${Date.now()}` : url;
   }
 
   const metaText = (app) => [app.grade, app.duration].filter(Boolean).join(" · ");
@@ -743,8 +776,7 @@
   const NO_EMBED = ["claude.ai"];
 
   function openRunner(app) {
-    const host = new URL(app.url).hostname;
-    const blocked = NO_EMBED.some((name) => host === name || host.endsWith("." + name));
+    const blocked = isOnSite(app.url, NO_EMBED);
     $("runnerTitle").textContent = app.title;
     $("runnerNewTab").href = app.url;
     let content;
@@ -842,7 +874,10 @@
   $("emojiPicks").append(...EMOJIS.map((emoji) => {
     const pick = make("button", "pick", emoji);
     pick.type = "button";
-    pick.addEventListener("click", () => { form.emoji.value = emoji; });
+    pick.addEventListener("click", () => {
+      form.emoji.value = emoji;
+      updateThumb();
+    });
     return pick;
   }));
   $("colorPicks").append(...Object.entries(COLORS).map(([name, code]) => {
@@ -855,6 +890,68 @@
     swatch.append(radio, name);
     return swatch;
   }));
+
+  // 앱 페이지에 적힌 공유용 정보(카카오톡 등에서 보이는 그림·제목·설명)를 읽습니다.
+  async function readApp(url) {
+    try {
+      const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) return {};
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const meta = (...names) => names.map((name) =>
+        page.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.content.trim()).find(Boolean) || "";
+      const picture = meta("og:image", "twitter:image");
+      const image = picture && URL.canParse(picture, response.url) ? new URL(picture, response.url).href : "";
+      return {
+        image: isHttps(image) && image.length <= 2000 ? image : "",
+        title: meta("og:title") || page.title.trim(),
+        description: meta("og:description", "description")
+      };
+    } catch {
+      return {}; // 다른 사이트에서 읽는 것을 막아 둔 앱
+    }
+  }
+  let lookup = { url: "", job: null }; // 같은 링크를 두 번 읽지 않습니다.
+  function findApp(url) {
+    if (lookup.url !== url) lookup = { url, job: readApp(url) };
+    return lookup.job;
+  }
+  async function autoImage(url) {
+    const { image } = await findApp(url);
+    return image || (isOnSite(url, NO_SHOT) ? "" : shotUrl(url));
+  }
+
+  let previewId = 0;
+  async function updateThumb() {
+    const mine = ++previewId;
+    const choice = form.thumb.value;
+    const url = form.url.value.trim();
+    const show = (imageUrl, hint) => {
+      $("thumbPreview").replaceChildren(makeThumb({ emoji: form.emoji.value.trim(), imageUrl }));
+      $("thumbHint").textContent = hint;
+    };
+    $("imageField").hidden = choice !== "image";
+    if (choice === "image") return show(form.imageUrl.value.trim(), "");
+    if (choice === "emoji") return show("", "");
+    if (!isHttps(url)) return show("", "링크를 넣으면 앱의 대표 그림을 찾아요.");
+    show("", "앱에서 그림을 찾는 중이에요…");
+    const found = await findApp(url);
+    const image = await autoImage(url);
+    if (mine !== previewId) return;
+    // 새로 등록할 때만, 비어 있는 칸을 앱에 적힌 내용으로 채웁니다.
+    if (editing.action === "create")
+      for (const name of ["title", "description"])
+        if (!form[name].value.trim() && found[name]) form[name].value = found[name].replace(/\s+/g, " ").slice(0, form[name].maxLength);
+    show(image,
+      found.image ? "앱의 대표 그림을 찾았어요." :
+      image ? "대표 그림을 찾지 못해 앱의 첫 화면을 찍어요. 이때 앱 주소가 WordPress.com 서비스로 전달됩니다." :
+      "이 앱에서는 그림을 가져올 수 없어 이모지로 보여요.");
+  }
+  let thumbTimer;
+  form.addEventListener("input", (event) => {
+    if (!["url", "thumb", "imageUrl", "emoji"].includes(event.target.name)) return;
+    clearTimeout(thumbTimer);
+    thumbTimer = setTimeout(updateThumb, event.target.name === "thumb" ? 0 : 500);
+  });
 
   let editing = null; // { action, id }
   let opened = ""; // 창을 열었을 때의 내용. 바뀐 것이 있는지 비교합니다.
@@ -870,6 +967,11 @@
       form[name].value = values[name] || "";
     // 시트에서 사라진 종류·과목이면 다시 고르게 합니다.
     for (const name of ["type", "subject"]) if (form[name].selectedIndex < 0) form[name].value = "";
+    const isShot = form.imageUrl.value.startsWith(SHOT);
+    form.thumb.value = !app || isShot ? "auto" : form.imageUrl.value ? "image" : "emoji";
+    if (isShot) form.imageUrl.value = "";
+    lookup = { url: "", job: null };
+    updateThumb();
     form.color.value = COLORS[values.color] ? values.color : "노랑";
     form.isPublic.checked = values.isPublic;
     $("editorTitle").textContent = app ? "✏️ 앱 수정" : "＋ 앱 등록";
@@ -877,7 +979,7 @@
     opened = JSON.stringify(formData());
     $("editor").showModal();
     $("editor").scrollTop = 0;
-    form.title.focus();
+    form.url.focus();
   }
   $("adminAdd").addEventListener("click", () => openEditor(null));
   $("detailEdit").addEventListener("click", () => {
@@ -891,7 +993,7 @@
     showNotice("저장하지 않은 내용이 있어요. 닫으려면 ✕를 눌러 주세요.");
   });
 
-  const REQUIRED = { title: "제목을", url: "링크를", description: "한 줄 설명을", type: "종류를", subject: "과목을" };
+  const REQUIRED = { url: "링크를", title: "제목을", description: "한 줄 설명을", type: "종류를", subject: "과목을" };
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const app = { ...formData(), id: editing.id };
@@ -902,10 +1004,14 @@
     for (const name in REQUIRED)
       if (!app[name].trim()) return stop(name, REQUIRED[name] + (name === "type" || name === "subject" ? " 골라 주세요." : " 써 주세요."));
     for (const [name, label] of [["url", "링크"], ["imageUrl", "이미지 링크"]])
-      if (app[name].trim() && !isHttps(app[name].trim())) return stop(name, label + "는 https:// 로 시작해야 해요.");
+      if ((name === "url" || app.thumb === "image") && app[name].trim() && !isHttps(app[name].trim())) return stop(name, label + "는 https:// 로 시작해야 해요.");
+    if (app.thumb === "image" && !app.imageUrl.trim()) return stop("imageUrl", "이미지 링크를 써 주세요.");
+    const { thumb, ...values } = app;
     const { action } = editing;
     submit($("editorSubmit"), "editorError", "저장하는 중…", async () => {
-      const data = await adminRequest(action, { app });
+      if (thumb === "auto") values.imageUrl = await autoImage(app.url.trim());
+      if (thumb === "emoji") values.imageUrl = "";
+      const data = await adminRequest(action, { app: values });
       if (!password) return; // 그 사이 관리자 모드를 껐으면 비공개 목록을 보여 주지 않습니다.
       applyData(data);
       if (editing.id === app.id) $("editor").close();
