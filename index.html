@@ -202,6 +202,42 @@
   .action.run { grid-column: 1 / -1; font-size: 1.25rem; color: var(--chalk); background: var(--board); }
   .action.run:hover { background: #223B2B; }
 
+  .action:disabled { opacity: .55; cursor: wait; }
+  .action.danger { color: #A3261B; border-color: #A3261B; }
+
+  /* ---------- 관리자 ---------- */
+  .admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 16px; padding: 10px 14px; border: 2px dashed var(--chalk-yellow); border-radius: 12px; }
+  .admin-bar strong { margin-right: auto; font: 400 1.5rem/1.2 var(--hand); color: var(--chalk-yellow); }
+  .flags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .flag { padding: 1px 10px; font-size: .9375rem; font-weight: 700; color: #fff; background: var(--ink); border-radius: 99px; }
+  .paper { --note: #FFFDF3; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 1.25rem; }
+  .form > * { min-width: 0; grid-column: 1 / -1; }
+  .form > .half { grid-column: auto; }
+  .field { display: block; font-weight: 700; }
+  .field em { color: #A3261B; font-style: normal; }
+  .field input, .field select, .field textarea {
+    display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 8px 12px;
+    font: 400 1rem/1.5 var(--body); color: var(--ink); background: #fff; border: 1.5px solid #767676; border-radius: 8px;
+  }
+  .field textarea { min-height: 6.5rem; resize: vertical; }
+  .form fieldset { margin: 0; padding: 0; border: 0; }
+  .form legend { padding: 0; font-weight: 700; }
+  .help { margin-top: 8px; padding: 8px 12px; background: #EEF3EA; border-radius: 8px; }
+  .help summary { cursor: pointer; font-weight: 500; }
+  .help ul { margin: 8px 0 4px; padding-left: 1.25rem; }
+  .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pick { width: 44px; height: 44px; padding: 0; font-size: 1.4rem; line-height: 1; background: #fff; border: 1.5px solid #B5B5B5; border-radius: 8px; }
+  .swatch { display: grid; place-items: center; min-width: 60px; min-height: 44px; padding: 0 10px; background: var(--c); border: 2px solid rgba(51, 51, 51, .35); border-radius: 8px; cursor: pointer; }
+  .swatch input { position: absolute; opacity: 0; pointer-events: none; }
+  .swatch:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+  .swatch:has(:focus-visible) { outline: 3px solid var(--board); outline-offset: 2px; }
+  .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
+  .switch input { flex: none; width: 24px; height: 24px; accent-color: var(--board); }
+  .form-error { margin: 0; padding: 10px 14px; font-weight: 700; color: #A3261B; background: #FDECEA; border-radius: 8px; word-break: keep-all; }
+  .form .actions { margin-top: 0; }
+  @media (max-width: 540px) { .form > .half { grid-column: 1 / -1; } .admin-bar strong { width: 100%; } }
+
   /* ---------- 화면 전체를 덮는 창 (QR, 앱 실행) ---------- */
   .full {
     width: 100vw;
@@ -319,6 +355,11 @@
       <h1>한쌤의 교실 서랍</h1>
       <button class="chalk-button" type="button" id="drawerQr">▦ 서랍 QR</button>
     </header>
+    <div class="admin-bar" id="adminBar" hidden>
+      <strong>🔓 관리자 모드</strong>
+      <button class="chalk-button" type="button" id="adminAdd">＋ 앱 등록</button>
+      <button class="chalk-button" type="button" id="adminExit">관리자 끄기</button>
+    </div>
     <div class="tabs" id="tabs" role="group" aria-label="종류"></div>
     <label class="subject">과목 <select id="subject"></select></label>
     <ul class="cards" id="cards"></ul>
@@ -333,7 +374,7 @@
     <i class="chalk short" style="--c:#F6D860"></i>
     <i class="chalk short" style="--c:#FFC8D6"></i>
     <i class="eraser"></i>
-    <button class="key" type="button" aria-label="관리자" data-soon="관리자 모드는 5단계에서 만들어요.">🔑</button>
+    <button class="key" type="button" id="key" aria-label="관리자">🔑</button>
   </footer>
 </div>
 
@@ -341,6 +382,7 @@
   <div class="detail-body">
     <button class="close" id="detailClose" type="button" aria-label="닫기">✕</button>
     <div id="detailThumb"></div>
+    <div class="flags" id="detailFlags"></div>
     <h2 id="detailTitle"></h2>
     <p class="detail-desc" id="detailDesc"></p>
     <div class="card-meta" id="detailMeta"></div>
@@ -353,6 +395,8 @@
       <a class="action run" id="detailRun" target="_blank" rel="noopener noreferrer">▶ 실행하기</a>
       <button class="action" type="button" id="detailFull">⛶ 전체화면으로 크게</button>
       <button class="action" type="button" id="detailQr">▦ QR 띄우기</button>
+      <button class="action" type="button" id="detailEdit" hidden>✏️ 수정</button>
+      <button class="action danger" type="button" id="detailDelete" hidden>🗑 삭제</button>
     </div>
   </div>
 </dialog>
@@ -379,6 +423,65 @@
   </div>
 </dialog>
 
+<dialog class="detail paper" id="login" aria-labelledby="loginTitle">
+  <div class="detail-body">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <h2 id="loginTitle">🔑 관리자</h2>
+    <form class="form" id="loginForm">
+      <label class="field">비밀번호 <input type="password" id="loginPassword" autocomplete="off" required></label>
+      <p class="form-error" id="loginError" role="alert" hidden></p>
+      <div class="actions"><button class="action run" id="loginSubmit">들어가기</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="detail paper" id="editor" aria-labelledby="editorTitle">
+  <div class="detail-body">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <h2 id="editorTitle"></h2>
+    <form class="form" id="editorForm" autocomplete="off" novalidate>
+      <label class="field">제목 <em>*</em> <input name="title" maxlength="100"></label>
+      <div>
+        <label class="field">링크(주소) <em>*</em> <input name="url" type="url" inputmode="url" maxlength="2000" placeholder="https://"></label>
+        <details class="help">
+          <summary>? 컴퓨터에 HTML 파일로만 있는 앱이라면</summary>
+          <ul>
+            <li><a href="https://app.netlify.com/drop" target="_blank" rel="noopener noreferrer">Netlify Drop</a>에 HTML 파일이나 폴더를 끌어다 놓고, 생긴 주소를 복사해 붙여 넣으세요.</li>
+            <li>또는 GitHub 저장소에 올리고 GitHub Pages 주소를 쓰세요.</li>
+          </ul>
+        </details>
+      </div>
+      <label class="field">한 줄 설명 <em>*</em> (40자 이내 권장) <input name="description" maxlength="200"></label>
+      <label class="field half">종류 <em>*</em> <select name="type"></select></label>
+      <label class="field half">과목 <em>*</em> <select name="subject"></select></label>
+      <label class="field half">대상 학년 <input name="grade" maxlength="50" placeholder="예: 중2"></label>
+      <label class="field half">소요 시간 <input name="duration" maxlength="50" placeholder="예: 10분"></label>
+      <label class="field">수업 활용 팁 <textarea name="tip" maxlength="2000"></textarea></label>
+      <div>
+        <label class="field">이모지 <input name="emoji" maxlength="20" placeholder="📌"></label>
+        <div class="picks" id="emojiPicks" role="group" aria-label="이모지 고르기"></div>
+      </div>
+      <fieldset><legend>카드 색</legend><div class="picks" id="colorPicks"></div></fieldset>
+      <label class="field">이미지 링크 (없으면 비워 두세요) <input name="imageUrl" type="url" inputmode="url" maxlength="2000" placeholder="https://"></label>
+      <label class="switch"><input type="checkbox" name="isPublic"> 학생과 동료에게 공개하기</label>
+      <p class="form-error" id="editorError" role="alert" hidden></p>
+      <div class="actions"><button class="action run" id="editorSubmit">저장하기</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="detail paper" id="remove" aria-labelledby="removeTitle">
+  <div class="detail-body">
+    <h2 id="removeTitle">정말 삭제할까요?</h2>
+    <p class="detail-desc" id="removeText"></p>
+    <p class="form-error" id="removeError" role="alert" hidden></p>
+    <div class="actions">
+      <button class="action" type="button" data-close>취소</button>
+      <button class="action danger" type="button" id="removeSubmit">🗑 삭제하기</button>
+    </div>
+  </div>
+</dialog>
+
 <div class="notice" id="notice" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
@@ -386,35 +489,17 @@
 
 <script>
   // ===== 구글 시트 연결 =====
-  // Apps Script를 웹 앱으로 배포하고 받은 주소(…/exec). 비어 있으면 아래 예시 앱을 보여 줍니다.
+  // Apps Script를 웹 앱으로 배포하고 받은 주소(…/exec)
   const API_URL = "https://script.google.com/macros/s/AKfycbzw8gh3Ag27NsVxzgxn-hzvMN61MWtYW6mXXjQ58lL-WkWI-7U2uKVJ8qXNiZY217_NmA/exec";
 
   let TYPES = ["게임", "퀴즈", "수업 도구", "학급 경영", "기타"];
   let SUBJECTS = ["국어", "영어", "수학", "사회", "과학", "창체", "기타"];
-  let APPS = [
-    { id: "1", title: "원소 기호 짝 맞추기", url: "https://example.com/elements", description: "원소 이름과 기호를 짝 맞추는 카드 게임",
-      type: "게임", subject: "과학", grade: "중2", duration: "10분", tip: "도입 5분 복습용. 모둠 대항으로 하면 더 활발함",
-      emoji: "🧪", color: "노랑", imageUrl: "" },
-    { id: "2", title: "주사위 굴리기", url: "https://example.com/dice", description: "주사위를 여러 번 굴려 확률을 눈으로 확인하기",
-      type: "수업 도구", subject: "수학", grade: "중1", duration: "5분", tip: "굴리기 전에 결과를 먼저 예상하게 하기",
-      emoji: "🎲", color: "하늘", imageUrl: "" },
-    { id: "3", title: "모둠 활동 타이머", url: "https://example.com/timer", description: "남은 시간을 크게 보여 주는 교실용 타이머",
-      type: "학급 경영", subject: "기타", grade: "전 학년", duration: "", tip: "끝나기 1분 전에 정리하도록 안내하기",
-      emoji: "⏰", color: "분홍", imageUrl: "" },
-    { id: "4", title: "받아쓰기 퀴즈", url: "https://example.com/dictation", description: "자주 틀리는 맞춤법을 골라 보는 퀴즈",
-      type: "퀴즈", subject: "국어", grade: "중1", duration: "15분", tip: "틀린 낱말로 짧은 글짓기까지 이어 가기",
-      emoji: "📝", color: "연두", imageUrl: "" },
-    { id: "5", title: "분수 피자 나누기", url: "https://example.com/fraction", description: "피자 조각으로 분수의 크기를 비교하는 게임",
-      type: "게임", subject: "수학", grade: "초5~6", duration: "10분", tip: "짝과 번갈아 하며 왜 더 큰지 말로 설명하게 하기",
-      emoji: "🍕", color: "주황", imageUrl: "" },
-    { id: "6", title: "태양계 퀴즈", url: "https://example.com/planets", description: "행성의 특징을 보고 이름을 맞히는 퀴즈",
-      type: "퀴즈", subject: "과학", grade: "중3", duration: "10분", tip: "단원 정리 시간에 모둠별 점수 내기로 활용",
-      emoji: "🪐", color: "보라", imageUrl: "" }
-  ];
+  let APPS = [];
 
   const COLORS = { 노랑: "#FFF3A3", 분홍: "#FFC8D6", 하늘: "#BEE3F8", 연두: "#C6F0C2", 주황: "#FFD8A8", 보라: "#D9C8F5" };
   const TILTS = ["-1.6deg", "1.2deg", "-0.7deg", "1.8deg", "-1.2deg"];
   const $ = (id) => document.getElementById(id);
+  const isHttps = (url) => /^https:\/\/[^\s/]/i.test(url);
 
   // 글은 항상 textContent로 넣어 HTML 태그가 실행되지 않게 합니다.
   function make(tag, className, text) {
@@ -440,6 +525,9 @@
   }
 
   const metaText = (app) => [app.grade, app.duration].filter(Boolean).join(" · ");
+  // 관리자에게만 보이는 표시. 공개 목록에는 isPublic 항목이 없습니다.
+  const makeFlags = (app) => [app.isPublic === false && "🔒 비공개", app.isPublic !== undefined && !isHttps(app.url) && "⚠️ 링크 확인"]
+    .filter(Boolean).map((name) => make("span", "flag", name));
   const makeBadges = (app) => [app.type, app.subject].filter(Boolean).map((name) => make("span", "badge", name));
 
   function makeCard(app) {
@@ -450,10 +538,13 @@
     card.addEventListener("click", () => openDetail(app));
     card.style.setProperty("--note", COLORS[app.color] || COLORS.노랑);
     card.style.setProperty("--tilt", TILTS[APPS.indexOf(app) % TILTS.length]);
+    const flags = make("span", "flags");
+    flags.append(...makeFlags(app));
     const badges = make("span", "badges");
     badges.append(...makeBadges(app));
     card.append(
       makeThumb(app),
+      flags,
       make("span", "card-title", app.title),
       make("span", "card-desc", app.description),
       make("span", "card-meta", metaText(app)),
@@ -498,6 +589,8 @@
   function render() {
     const shown = state !== "ready" ? [] : APPS.filter((app) =>
       (!filter.type || app.type === filter.type) && (!filter.subject || app.subject === filter.subject));
+    $("adminBar").hidden = !password;
+    $("adminAdd").disabled = state !== "ready";
     $("cards").replaceChildren(...shown.map(makeCard));
     $("subject").value = filter.subject;
     for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.type === filter.type));
@@ -514,33 +607,70 @@
     $("emptyButton").onclick = action || null;
   }
 
-  // 목록은 브라우저에 저장하지 않습니다. 비공개로 바꾼 앱이 남아 보이지 않게 하기 위해서입니다.
-  async function load() {
-    if (API_URL) {
-      state = "loading";
-      render();
-      try {
-        const response = await fetch(API_URL, { cache: "no-store", signal: AbortSignal.timeout(20000) });
-        const data = await response.json();
-        if (!data.ok) throw new Error(data.error);
-        ({ apps: APPS, types: TYPES, subjects: SUBJECTS } = data);
-        state = "ready";
-      } catch (error) {
-        console.error("앱 목록 불러오기 실패:", error);
-        state = "error";
-      }
-    }
+  // ===== 목록 불러오기와 관리자 요청 =====
+  // 비밀번호는 이 탭에만 잠시 두며, 탭을 닫으면 사라집니다.
+  const PASSWORD_KEY = "drawerAdmin";
+  let password = sessionStorage.getItem(PASSWORD_KEY) || "";
+  let lastRequest = 0; // 늦게 도착한 옛 목록이 새 목록을 덮지 않게 합니다.
+
+  function setPassword(value) {
+    password = value;
+    if (value) sessionStorage.setItem(PASSWORD_KEY, value);
+    else sessionStorage.removeItem(PASSWORD_KEY);
+  }
+
+  async function request(options, timeout) {
+    const response = await fetch(API_URL, { cache: "no-store", signal: AbortSignal.timeout(timeout), ...options });
+    const data = await response.json();
+    if (!data.ok) throw Object.assign(new Error(data.error), { code: data.code });
+    return data;
+  }
+  // text/plain으로 보내야 브라우저가 사전 확인 요청을 하지 않습니다.
+  const adminRequest = (action, extra, pass = password) => request({
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, password: pass, ...extra })
+  }, 40000);
+  const errorText = (error) => error.code ? error.message : "연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.";
+
+  function applyData(data) {
+    lastRequest++;
+    ({ apps: APPS, types: TYPES, subjects: SUBJECTS } = data);
+    state = "ready";
     buildFilters();
     render();
+  }
+
+  // 목록은 브라우저에 저장하지 않습니다. 비공개로 바꾼 앱이 남아 보이지 않게 하기 위해서입니다.
+  async function load() {
+    const mine = ++lastRequest;
+    APPS = [];
+    state = "loading";
+    render();
+    try {
+      const data = password ? await adminRequest("list") : await request({}, 20000);
+      if (mine === lastRequest) applyData(data);
+    } catch (error) {
+      if (mine !== lastRequest) return;
+      if (["password", "locked", "setup"].includes(error.code)) {
+        setPassword("");
+        showNotice(error.message);
+        return load();
+      }
+      console.error("앱 목록 불러오기 실패:", error);
+      state = "error";
+      render();
+    }
   }
 
   // ===== 앱 상세 팝업 =====
   let current = null;
   function openDetail(app) {
     current = app;
-    const canRun = /^https:\/\//i.test(app.url);
+    const canRun = isHttps(app.url);
     $("detail").style.setProperty("--note", COLORS[app.color] || COLORS.노랑);
     $("detailThumb").replaceChildren(makeThumb(app));
+    $("detailFlags").replaceChildren(...makeFlags(app));
     $("detailTitle").textContent = app.title;
     $("detailDesc").textContent = app.description;
     $("detailMeta").textContent = metaText(app);
@@ -548,6 +678,7 @@
     $("detailTipText").textContent = app.tip;
     $("detailTip").hidden = !app.tip;
     for (const id of ["detailRun", "detailFull", "detailQr"]) $(id).hidden = !canRun;
+    for (const id of ["detailEdit", "detailDelete"]) $(id).hidden = !password;
     if (canRun) $("detailRun").href = app.url;
     else $("detailRun").removeAttribute("href");
     $("detail").showModal();
@@ -655,10 +786,148 @@
   $("runnerNewTab").addEventListener("click", closeRunner);
   $("detailFull").addEventListener("click", () => openRunner(current));
 
-  buildFilters();
-  load();
+  // ===== 관리자 모드 =====
+  for (const button of document.querySelectorAll("[data-close]"))
+    button.addEventListener("click", () => button.closest("dialog").close());
 
-  // 아직 만들지 않은 기능을 누르면 안내합니다. (다음 단계에서 실제 기능으로 바뀝니다)
+  function showError(id, text) {
+    $(id).textContent = text;
+    $(id).hidden = !text;
+    if (text) $(id).scrollIntoView({ block: "nearest" });
+  }
+  // 보내는 동안 버튼을 잠가 두 번 눌리지 않게 하고, 실패하면 창 안에 이유를 보여 줍니다.
+  async function submit(button, errorId, busyText, job) {
+    if (button.disabled) return;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = busyText;
+    showError(errorId, "");
+    try {
+      await job();
+    } catch (error) {
+      showError(errorId, errorText(error));
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  $("key").addEventListener("click", () => {
+    if (password) return showNotice("지금 관리자 모드예요. 위쪽에서 끌 수 있어요.");
+    $("loginForm").reset();
+    showError("loginError", "");
+    $("login").showModal();
+    $("loginPassword").focus();
+  });
+  $("loginForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit($("loginSubmit"), "loginError", "확인하는 중…", async () => {
+      const typed = $("loginPassword").value;
+      const data = await adminRequest("list", {}, typed);
+      if (!$("login").open) return; // 기다리는 동안 창을 닫았으면 들어가지 않습니다.
+      setPassword(typed);
+      applyData(data);
+      $("login").close();
+    });
+  });
+  $("login").addEventListener("close", () => $("loginForm").reset());
+  $("adminExit").addEventListener("click", () => {
+    setPassword("");
+    load();
+  });
+
+  // ----- 등록·수정 -----
+  const form = $("editorForm");
+  const EMOJIS = ["🎮", "🎲", "🧩", "❓", "📝", "📚", "🔤", "🔢", "📐", "🌏", "🧪", "🪐", "🎨", "🎵", "⏰", "🏆"];
+  $("emojiPicks").append(...EMOJIS.map((emoji) => {
+    const pick = make("button", "pick", emoji);
+    pick.type = "button";
+    pick.addEventListener("click", () => { form.emoji.value = emoji; });
+    return pick;
+  }));
+  $("colorPicks").append(...Object.entries(COLORS).map(([name, code]) => {
+    const swatch = make("label", "swatch");
+    swatch.style.setProperty("--c", code);
+    const radio = make("input");
+    radio.type = "radio";
+    radio.name = "color";
+    radio.value = name;
+    swatch.append(radio, name);
+    return swatch;
+  }));
+
+  let editing = null; // { action, id }
+  let opened = ""; // 창을 열었을 때의 내용. 바뀐 것이 있는지 비교합니다.
+  const formData = () => ({ ...Object.fromEntries(new FormData(form)), isPublic: form.isPublic.checked });
+
+  function openEditor(app) {
+    editing = app ? { action: "update", id: app.id } : { action: "create", id: crypto.randomUUID() };
+    form.reset();
+    for (const [name, values] of [["type", TYPES], ["subject", SUBJECTS]])
+      form[name].replaceChildren(...["", ...values].map((value) => new Option(value || "고르세요", value)));
+    const values = app || { type: filter.type, subject: filter.subject, isPublic: true };
+    for (const name of ["title", "url", "description", "type", "subject", "grade", "duration", "tip", "emoji", "imageUrl"])
+      form[name].value = values[name] || "";
+    // 시트에서 사라진 종류·과목이면 다시 고르게 합니다.
+    for (const name of ["type", "subject"]) if (form[name].selectedIndex < 0) form[name].value = "";
+    form.color.value = COLORS[values.color] ? values.color : "노랑";
+    form.isPublic.checked = values.isPublic;
+    $("editorTitle").textContent = app ? "✏️ 앱 수정" : "＋ 앱 등록";
+    showError("editorError", "");
+    opened = JSON.stringify(formData());
+    $("editor").showModal();
+    $("editor").scrollTop = 0;
+    form.title.focus();
+  }
+  $("adminAdd").addEventListener("click", () => openEditor(null));
+  $("detailEdit").addEventListener("click", () => {
+    $("detail").close();
+    openEditor(current);
+  });
+  // ESC를 잘못 눌러 쓰던 내용이 사라지지 않게 합니다.
+  $("editor").addEventListener("cancel", (event) => {
+    if (event.target !== $("editor") || JSON.stringify(formData()) === opened) return;
+    event.preventDefault();
+    showNotice("저장하지 않은 내용이 있어요. 닫으려면 ✕를 눌러 주세요.");
+  });
+
+  const REQUIRED = { title: "제목을", url: "링크를", description: "한 줄 설명을", type: "종류를", subject: "과목을" };
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const app = { ...formData(), id: editing.id };
+    const stop = (name, text) => {
+      form[name].focus();
+      showError("editorError", text);
+    };
+    for (const name in REQUIRED)
+      if (!app[name].trim()) return stop(name, REQUIRED[name] + (name === "type" || name === "subject" ? " 골라 주세요." : " 써 주세요."));
+    for (const [name, label] of [["url", "링크"], ["imageUrl", "이미지 링크"]])
+      if (app[name].trim() && !isHttps(app[name].trim())) return stop(name, label + "는 https:// 로 시작해야 해요.");
+    const { action } = editing;
+    submit($("editorSubmit"), "editorError", "저장하는 중…", async () => {
+      const data = await adminRequest(action, { app });
+      if (!password) return; // 그 사이 관리자 모드를 껐으면 비공개 목록을 보여 주지 않습니다.
+      applyData(data);
+      if (editing.id === app.id) $("editor").close();
+      showNotice(action === "create" ? "등록했어요." : "수정했어요.");
+    });
+  });
+
+  // ----- 삭제 -----
+  $("detailDelete").addEventListener("click", () => {
+    $("removeText").textContent = `“${current.title}” 앱이 화면에서 사라집니다. 구글 시트에는 남아 있어 되살릴 수 있어요.`;
+    showError("removeError", "");
+    $("remove").showModal();
+  });
+  $("removeSubmit").addEventListener("click", () => submit($("removeSubmit"), "removeError", "삭제하는 중…", async () => {
+    const data = await adminRequest("delete", { id: current.id });
+    if (!password) return;
+    applyData(data);
+    $("remove").close();
+    $("detail").close();
+    showNotice("삭제했어요.");
+  }));
+
   let noticeTimer;
   function showNotice(text) {
     // 팝업이 열려 있으면 그 안에 넣어야 안내가 가려지지 않습니다.
@@ -668,10 +937,9 @@
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => $("notice").classList.remove("show"), 2200);
   }
-  document.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-soon]");
-    if (target) showNotice(target.dataset.soon);
-  });
+
+  buildFilters();
+  load();
 </script>
 </body>
 </html>
