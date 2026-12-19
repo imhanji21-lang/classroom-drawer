@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한쌤의 교실 서랍</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gamja+Flower&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+  /* ---------- 색과 글꼴 (PRD 6장) ---------- */
+  :root {
+    --board: #2F4F3A;
+    --wood: #8B5E3C;
+    --wood-dark: #6B4528;
+    --chalk: #F5F5EE;
+    --chalk-yellow: #F6D860;
+    --ink: #333333;
+    --hand: "Gamja Flower", "Malgun Gothic", cursive;
+    --body: "Noto Sans KR", "Malgun Gothic", sans-serif;
+    --frame: 18px;
+    --pad: 40px;
+    --columns: 4;
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body { margin: 0; background: var(--wood); color: var(--chalk); font-family: var(--body); line-height: 1.5; }
+  button, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--chalk-yellow); outline-offset: 4px; }
+
+  /* ---------- 나무 틀과 칠판 ---------- */
+  .frame {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: var(--frame) var(--frame) 0;
+    background: repeating-linear-gradient(91deg, transparent 0 9px, rgba(60, 32, 12, .10) 9px 11px, transparent 11px 23px), var(--wood);
+  }
+  .board {
+    position: relative;
+    flex: 1;
+    padding: 28px var(--pad) calc(3rem + 24px);
+    border-radius: 4px;
+    /* 지우개로 닦은 듯한 희미한 분필 자국 */
+    background:
+      radial-gradient(ellipse 50% 22% at 22% 30%, rgba(255, 255, 255, .055), transparent),
+      radial-gradient(ellipse 45% 26% at 78% 66%, rgba(255, 255, 255, .045), transparent),
+      var(--board);
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .25), inset 0 5px 22px rgba(0, 0, 0, .45);
+  }
+
+  .credit { position: absolute; right: var(--pad); bottom: 14px; margin: 0; font-size: 1rem; opacity: .85; }
+
+  /* ---------- 제목 ---------- */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  h1 { margin: 0; font: 400 3.5rem/1.15 var(--hand); text-shadow: 0 0 2px rgba(245, 245, 238, .5); word-break: keep-all; }
+  .chalk-button {
+    flex: none;
+    min-height: 44px;
+    padding: 6px 16px;
+    font: 400 1.4rem/1.2 var(--hand);
+    background: transparent;
+    border: 2px solid var(--chalk);
+    border-radius: 12px 9px 14px 8px;
+  }
+  .chalk-button:hover { color: var(--chalk-yellow); border-color: var(--chalk-yellow); }
+
+  /* ---------- 종류 탭과 과목 ---------- */
+  .tabs { display: flex; gap: 8px; margin: 22px 0 0 -14px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: none;
+    min-height: 48px;
+    padding: 4px 14px;
+    font: 400 1.75rem/1.2 var(--hand);
+    background: none;
+    border: 0;
+  }
+  .tab:focus-visible { outline-offset: -4px; }
+  .tab:hover { color: var(--chalk-yellow); }
+  .tab span { display: inline-block; padding-bottom: 3px; border-bottom: 4px solid transparent; border-radius: 3px; }
+  .tab[aria-pressed="true"] { color: var(--chalk-yellow); }
+  .tab[aria-pressed="true"] span { border-color: var(--chalk-yellow); }
+  .subject { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; font: 400 1.4rem/1.2 var(--hand); }
+  .subject select {
+    min-height: 44px;
+    padding: 4px 12px;
+    background: var(--board);
+    border: 2px solid rgba(245, 245, 238, .65);
+    border-radius: 9px 12px 8px 13px;
+  }
+
+  /* ---------- 포스트잇 카드 ---------- */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 40px 30px;
+    margin: 36px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cards li { display: flex; }
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 26px 20px 18px;
+    text-align: left;
+    color: var(--ink);
+    background: linear-gradient(170deg, rgba(255, 255, 255, .28), transparent 45%), var(--note);
+    border: 0;
+    border-radius: 2px 2px 22px 2px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, .25), 4px 12px 18px rgba(0, 0, 0, .32);
+    transform: rotate(var(--tilt));
+    transition: transform .18s ease-out, box-shadow .18s ease-out;
+  }
+  /* 카드를 붙인 종이테이프 */
+  .card::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    width: 84px;
+    height: 24px;
+    background: rgba(250, 246, 226, .72);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .16);
+    transform: translateX(-50%) rotate(-2deg);
+  }
+  .card:hover, .card:focus-visible {
+    transform: translateY(-8px) rotate(0deg);
+    box-shadow: 0 3px 4px rgba(0, 0, 0, .2), 8px 22px 28px rgba(0, 0, 0, .4);
+  }
+  .thumb { display: grid; place-items: center; height: 116px; font-size: 4.5rem; line-height: 1; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+  .card-title { margin-top: 10px; font: 400 1.9rem/1.15 var(--hand); word-break: keep-all; overflow-wrap: anywhere; }
+  .card-desc { margin: 6px 0 14px; word-break: keep-all; overflow-wrap: anywhere; }
+  .card-meta { margin-top: auto; font-weight: 700; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .badge { padding: 1px 10px; font-size: .9375rem; font-weight: 500; border: 1.5px solid rgba(51, 51, 51, .6); border-radius: 99px; }
+
+  /* ---------- 해당하는 앱이 없을 때 ---------- */
+  .empty { padding: 56px 0; text-align: center; font: 400 1.75rem/1.4 var(--hand); word-break: keep-all; }
+  .empty p { margin: 0 0 18px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- 앱 상세 팝업 ---------- */
+  .detail {
+    width: min(38rem, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    color: var(--ink);
+    background: var(--note);
+    border: 0;
+    border-radius: 4px 4px 28px 4px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+    overflow-y: auto;
+  }
+  .detail::backdrop { background: rgba(14, 26, 19, .72); }
+  .detail :focus-visible { outline-color: var(--board); outline-offset: 2px; }
+  .detail-body { position: relative; padding: 1.75rem; }
+  .close {
+    position: absolute;
+    top: .75rem;
+    right: .75rem;
+    z-index: 1;
+    width: max(44px, 2.5rem);
+    height: max(44px, 2.5rem);
+    padding: 0;
+    font-size: 1.4rem;
+    line-height: 1;
+    background: rgba(255, 255, 255, .6);
+    border: 0;
+    border-radius: 50%;
+  }
+  .close:hover { background: #fff; }
+  .detail h2 { margin: .75rem 0 0; font: 400 2.5rem/1.15 var(--hand); word-break: keep-all; overflow-wrap: anywhere; }
+  .detail-desc { margin: .5rem 0 .75rem; font-size: 1.125rem; word-break: keep-all; overflow-wrap: anywhere; }
+  .tip { margin-top: 1.25rem; padding: 1rem 1.125rem; background: rgba(255, 255, 255, .6); border-radius: 6px; }
+  .tip h3 { margin: 0 0 .25rem; font: 400 1.5rem/1.2 var(--hand); }
+  .tip p { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 1.25rem; }
+  .action {
+    display: grid;
+    place-items: center;
+    min-height: max(48px, 3rem);
+    padding: 8px 12px;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    color: var(--ink);
+    background: rgba(255, 255, 255, .6);
+    border: 2px solid var(--board);
+    border-radius: 10px;
+    word-break: keep-all;
+  }
+  .action:hover { background: #fff; }
+  .action.run { grid-column: 1 / -1; font-size: 1.25rem; color: var(--chalk); background: var(--board); }
+  .action.run:hover { background: #223B2B; }
+
+  /* ---------- 화면 전체를 덮는 창 (QR, 앱 실행) ---------- */
+  .full {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    color: var(--chalk);
+    background: var(--board);
+    border: 0;
+    overflow: hidden;
+  }
+  html:has(.full[open]) { overflow: hidden; }
+  .qr { text-align: center; border: var(--frame) solid var(--wood); }
+  .qr-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vmin; height: 100%; padding: 2vmin; }
+  .qr h2 { margin: 0; font: 400 clamp(1.75rem, 6vmin, 5rem)/1.15 var(--hand); word-break: keep-all; overflow-wrap: anywhere; }
+  .qr-address { margin: 0; max-width: 90vw; font-size: clamp(1rem, 3vmin, 2.5rem); line-height: 1.3; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  /* 제목과 주소를 뺀 나머지 공간을 QR이 모두 차지합니다. */
+  .qr-code { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+  .qr-code svg { display: block; width: 100%; height: 100%; }
+  .qr-code p { font-size: 1.25rem; word-break: keep-all; }
+
+  .runner-screen { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--board); }
+  .runner-bar { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 4px 64px 4px 14px; min-height: 52px; }
+  .runner-bar h2 { flex: 1; min-width: 0; margin: 0; font: 400 1.5rem/1.2 var(--hand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .runner-bar span { font-size: 1rem; }
+  .runner-bar a, .runner-blocked a { flex: none; padding: 6px 14px; color: var(--chalk); text-decoration: none; border: 2px solid var(--chalk); border-radius: 10px; }
+  .runner-bar a:hover, .runner-blocked a:hover { color: var(--chalk-yellow); border-color: var(--chalk-yellow); }
+  .runner-stage { flex: 1; min-height: 0; background: #fff; }
+  .runner-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .runner-blocked { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; height: 100%; padding: 24px;
+    text-align: center; background: var(--board); font: 400 2rem/1.35 var(--hand); word-break: keep-all; }
+  .full .close { color: var(--ink); background: var(--chalk); }
+  .runner-screen .close { top: 4px; right: 10px; width: 44px; height: 44px; }
+  @media (max-width: 540px) { .runner-bar span { display: none; } }
+
+  /* ---------- 분필 받침대 ---------- */
+  .tray {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    height: 64px;
+    margin: 0 calc(var(--frame) * -1);
+    padding: 0 calc(var(--pad) + var(--frame)) 36px;
+    background: linear-gradient(#A87850 0 6px, var(--wood) 6px 28px, var(--wood-dark) 28px);
+    box-shadow: 0 -4px 8px rgba(0, 0, 0, .3);
+  }
+  .chalk { width: 58px; height: 11px; border-radius: 3px 5px 5px 3px; background: var(--c); box-shadow: 0 2px 2px rgba(0, 0, 0, .35); }
+  .chalk.short { width: 34px; }
+  .eraser { width: 92px; height: 28px; margin-left: 12px; border-radius: 4px 4px 2px 2px; background: linear-gradient(#37557A 0 60%, #E6E0D0 60%); box-shadow: 0 2px 3px rgba(0, 0, 0, .4); }
+  .key {
+    position: absolute;
+    right: var(--pad);
+    top: 10px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 1.125rem;
+    background: none;
+    border: 0;
+    opacity: .6;
+  }
+  .key:hover, .key:focus-visible { opacity: 1; }
+
+  /* ---------- 안내 쪽지 ---------- */
+  .notice {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    width: max-content;
+    max-width: calc(100vw - 48px);
+    padding: 12px 20px;
+    color: var(--ink);
+    background: #FFFDF3;
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .4);
+    transform: translateX(-50%);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity .2s;
+  }
+  .notice.show { visibility: visible; opacity: 1; }
+
+  /* ---------- 화면 크기별 ---------- */
+  @media (max-width: 1180px) { :root { --columns: 3; --pad: 32px; } }
+  @media (max-width: 860px) { :root { --columns: 2; --pad: 24px; --frame: 12px; } h1 { font-size: 2.75rem; } }
+  @media (max-width: 540px) {
+    :root { --columns: 1; --pad: 18px; --frame: 8px; }
+    .board { padding-top: 20px; }
+    h1 { font-size: 2.1rem; }
+    .chalk-button { padding: 6px 10px; font-size: 1.2rem; }
+    .tab { font-size: 1.5rem; padding: 4px 12px; }
+    .tabs { margin-right: calc(var(--pad) * -1); }
+    .cards { gap: 32px; }
+    .thumb { height: 92px; font-size: 3.75rem; }
+  }
+  /* 교실 TV·전자칠판: 글자와 간격을 함께 키움 */
+  @media (min-width: 1600px) {
+    :root { --columns: 4; --pad: 64px; --frame: 26px; }
+    html { font-size: 25px; }
+    .thumb { height: 180px; }
+  }
+  @media (min-width: 2400px) { :root { --columns: 5; } html { font-size: 32px; } .thumb { height: 230px; } }
+  @media (min-width: 3000px) { :root { --columns: 4; --pad: 128px; --frame: 50px; } html { font-size: 50px; } .thumb { height: 360px; } .tab, .chalk-button, .subject select { min-height: 88px; } .key { width: 64px; font-size: 40px; } }
+  @media (prefers-reduced-motion: reduce) { .card, .notice { transition: none; } }
+</style>
+</head>
+<body>
+<div class="frame">
+  <main class="board">
+    <header class="top">
+      <h1>한쌤의 교실 서랍</h1>
+      <button class="chalk-button" type="button" id="drawerQr">▦ 서랍 QR</button>
+    </header>
+    <div class="tabs" id="tabs" role="group" aria-label="종류"></div>
+    <label class="subject">과목 <select id="subject"></select></label>
+    <ul class="cards" id="cards"></ul>
+    <div class="empty" id="empty" hidden>
+      <p>여기에 맞는 앱이 아직 없어요.</p>
+      <button class="chalk-button" id="showAll" type="button">전체 보기</button>
+    </div>
+    <p class="credit">만든이: 한계연 imhanji21@gmail.com</p>
+  </main>
+  <footer class="tray">
+    <i class="chalk" style="--c:#F5F5EE"></i>
+    <i class="chalk short" style="--c:#F6D860"></i>
+    <i class="chalk short" style="--c:#FFC8D6"></i>
+    <i class="eraser"></i>
+    <button class="key" type="button" aria-label="관리자" data-soon="관리자 모드는 5단계에서 만들어요.">🔑</button>
+  </footer>
+</div>
+
+<dialog class="detail" id="detail" aria-labelledby="detailTitle">
+  <div class="detail-body">
+    <button class="close" id="detailClose" type="button" aria-label="닫기">✕</button>
+    <div id="detailThumb"></div>
+    <h2 id="detailTitle"></h2>
+    <p class="detail-desc" id="detailDesc"></p>
+    <div class="card-meta" id="detailMeta"></div>
+    <div class="badges" id="detailBadges"></div>
+    <section class="tip" id="detailTip">
+      <h3>💡 수업 활용 팁</h3>
+      <p id="detailTipText"></p>
+    </section>
+    <div class="actions">
+      <a class="action run" id="detailRun" target="_blank" rel="noopener noreferrer">▶ 실행하기</a>
+      <button class="action" type="button" id="detailFull">⛶ 전체화면으로 크게</button>
+      <button class="action" type="button" id="detailQr">▦ QR 띄우기</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="full qr" id="qr" aria-labelledby="qrTitle">
+  <div class="qr-body">
+    <button class="close" id="qrClose" type="button" aria-label="닫기">✕</button>
+    <div class="qr-code" id="qrCode"></div>
+    <h2 id="qrTitle"></h2>
+    <p class="qr-address" id="qrAddress"></p>
+  </div>
+</dialog>
+
+<dialog class="full" id="runner" aria-labelledby="runnerTitle">
+  <!-- dialog 자체는 전체화면이 되지 않으므로 안쪽 상자를 전체화면으로 만듭니다. -->
+  <div class="runner-screen" id="runnerScreen">
+    <div class="runner-bar">
+      <h2 id="runnerTitle"></h2>
+      <span>화면이 안 보이면</span>
+      <a id="runnerNewTab" target="_blank" rel="noopener noreferrer">새 탭에서 열기</a>
+      <button class="close" id="runnerClose" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="runner-stage" id="runnerStage"></div>
+  </div>
+</dialog>
+
+<div class="notice" id="notice" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"
+  integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+
+<script>
+  // ===== 임시 데이터: 4단계에서 구글 시트로 바뀝니다 =====
+  const TYPES = ["게임", "퀴즈", "수업 도구", "학급 경영", "기타"];
+  const SUBJECTS = ["국어", "영어", "수학", "사회", "과학", "창체", "기타"];
+  const APPS = [
+    { id: "1", title: "원소 기호 짝 맞추기", url: "https://example.com/elements", description: "원소 이름과 기호를 짝 맞추는 카드 게임",
+      type: "게임", subject: "과학", grade: "중2", duration: "10분", tip: "도입 5분 복습용. 모둠 대항으로 하면 더 활발함",
+      emoji: "🧪", color: "노랑", imageUrl: "" },
+    { id: "2", title: "주사위 굴리기", url: "https://example.com/dice", description: "주사위를 여러 번 굴려 확률을 눈으로 확인하기",
+      type: "수업 도구", subject: "수학", grade: "중1", duration: "5분", tip: "굴리기 전에 결과를 먼저 예상하게 하기",
+      emoji: "🎲", color: "하늘", imageUrl: "" },
+    { id: "3", title: "모둠 활동 타이머", url: "https://example.com/timer", description: "남은 시간을 크게 보여 주는 교실용 타이머",
+      type: "학급 경영", subject: "기타", grade: "전 학년", duration: "", tip: "끝나기 1분 전에 정리하도록 안내하기",
+      emoji: "⏰", color: "분홍", imageUrl: "" },
+    { id: "4", title: "받아쓰기 퀴즈", url: "https://example.com/dictation", description: "자주 틀리는 맞춤법을 골라 보는 퀴즈",
+      type: "퀴즈", subject: "국어", grade: "중1", duration: "15분", tip: "틀린 낱말로 짧은 글짓기까지 이어 가기",
+      emoji: "📝", color: "연두", imageUrl: "" },
+    { id: "5", title: "분수 피자 나누기", url: "https://example.com/fraction", description: "피자 조각으로 분수의 크기를 비교하는 게임",
+      type: "게임", subject: "수학", grade: "초5~6", duration: "10분", tip: "짝과 번갈아 하며 왜 더 큰지 말로 설명하게 하기",
+      emoji: "🍕", color: "주황", imageUrl: "" },
+    { id: "6", title: "태양계 퀴즈", url: "https://example.com/planets", description: "행성의 특징을 보고 이름을 맞히는 퀴즈",
+      type: "퀴즈", subject: "과학", grade: "중3", duration: "10분", tip: "단원 정리 시간에 모둠별 점수 내기로 활용",
+      emoji: "🪐", color: "보라", imageUrl: "" }
+  ];
+
+  const COLORS = { 노랑: "#FFF3A3", 분홍: "#FFC8D6", 하늘: "#BEE3F8", 연두: "#C6F0C2", 주황: "#FFD8A8", 보라: "#D9C8F5" };
+  const TILTS = ["-1.6deg", "1.2deg", "-0.7deg", "1.8deg", "-1.2deg"];
+  const $ = (id) => document.getElementById(id);
+
+  // 글은 항상 textContent로 넣어 HTML 태그가 실행되지 않게 합니다.
+  function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function makeThumb(app) {
+    const thumb = make("span", "thumb");
+    const emoji = app.emoji || "📌";
+    if (/^https:\/\//i.test(app.imageUrl)) {
+      const img = make("img");
+      img.alt = "";
+      img.onerror = () => { thumb.textContent = emoji; };
+      img.src = app.imageUrl;
+      thumb.append(img);
+    } else {
+      thumb.textContent = emoji;
+    }
+    return thumb;
+  }
+
+  const metaText = (app) => [app.grade, app.duration].filter(Boolean).join(" · ");
+  const makeBadges = (app) => [app.type, app.subject].filter(Boolean).map((name) => make("span", "badge", name));
+
+  function makeCard(app) {
+    const item = make("li");
+    const card = make("button", "card");
+    card.type = "button";
+    card.setAttribute("aria-haspopup", "dialog");
+    card.addEventListener("click", () => openDetail(app));
+    card.style.setProperty("--note", COLORS[app.color] || COLORS.노랑);
+    card.style.setProperty("--tilt", TILTS[APPS.indexOf(app) % TILTS.length]);
+    const badges = make("span", "badges");
+    badges.append(...makeBadges(app));
+    card.append(
+      makeThumb(app),
+      make("span", "card-title", app.title),
+      make("span", "card-desc", app.description),
+      make("span", "card-meta", metaText(app)),
+      badges
+    );
+    item.append(card);
+    return item;
+  }
+
+  // ===== 종류 탭 + 과목 필터 (빈 글자 = 전체) =====
+  const filter = { type: "", subject: "" };
+
+  ["", ...TYPES].forEach((type) => {
+    const tab = make("button", "tab");
+    tab.type = "button";
+    tab.dataset.type = type;
+    tab.append(make("span", "", type || "전체"));
+    tab.addEventListener("click", () => {
+      filter.type = type;
+      render();
+      tab.scrollIntoView({ block: "nearest", inline: "center" });
+    });
+    $("tabs").append(tab);
+  });
+  ["", ...SUBJECTS].forEach((subject) => $("subject").append(new Option(subject || "전체 과목", subject)));
+  $("subject").addEventListener("change", (event) => {
+    filter.subject = event.target.value;
+    render();
+  });
+  $("showAll").addEventListener("click", () => {
+    filter.type = filter.subject = "";
+    render();
+    $("tabs").firstElementChild.focus();
+  });
+
+  function render() {
+    const shown = APPS.filter((app) =>
+      (!filter.type || app.type === filter.type) && (!filter.subject || app.subject === filter.subject));
+    $("cards").replaceChildren(...shown.map(makeCard));
+    $("empty").hidden = shown.length > 0;
+    $("subject").value = filter.subject;
+    for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.type === filter.type));
+  }
+
+  // ===== 앱 상세 팝업 =====
+  let current = null;
+  function openDetail(app) {
+    current = app;
+    const canRun = /^https:\/\//i.test(app.url);
+    $("detail").style.setProperty("--note", COLORS[app.color] || COLORS.노랑);
+    $("detailThumb").replaceChildren(makeThumb(app));
+    $("detailTitle").textContent = app.title;
+    $("detailDesc").textContent = app.description;
+    $("detailMeta").textContent = metaText(app);
+    $("detailBadges").replaceChildren(...makeBadges(app));
+    $("detailTipText").textContent = app.tip;
+    $("detailTip").hidden = !app.tip;
+    for (const id of ["detailRun", "detailFull", "detailQr"]) $(id).hidden = !canRun;
+    if (canRun) $("detailRun").href = app.url;
+    else $("detailRun").removeAttribute("href");
+    $("detail").showModal();
+    $("detail").scrollTop = 0;
+  }
+  $("detailClose").addEventListener("click", () => $("detail").close());
+  // 팝업 바깥을 눌러도 닫힙니다.
+  $("detail").addEventListener("click", (event) => {
+    if (event.target === $("detail")) $("detail").close();
+  });
+
+  // ===== QR 크게 띄우기 =====
+  function drawQr(text) {
+    qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+    const code = qrcode(0, "L"); // 칸이 가장 커지는 설정이라 멀리서도 잘 찍힙니다.
+    code.addData(text);
+    code.make();
+    const count = code.getModuleCount();
+    const margin = 4; // QR 둘레에 꼭 필요한 흰 여백
+    let path = "";
+    for (let row = 0; row < count; row++)
+      for (let col = 0; col < count; col++)
+        if (code.isDark(row, col)) path += `M${col + margin} ${row + margin}h1v1h-1z`;
+    const size = count + margin * 2;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "QR코드");
+    for (const [d, fill] of [[`M0 0h${size}v${size}h-${size}z`, "#fff"], [path, "#000"]]) {
+      const shape = document.createElementNS(ns, "path");
+      shape.setAttribute("d", d);
+      shape.setAttribute("fill", fill);
+      svg.append(shape);
+    }
+    return svg;
+  }
+
+  function openQr(title, url) {
+    let picture;
+    try {
+      picture = drawQr(url);
+    } catch {
+      picture = make("p", "", "QR을 만들지 못했어요. 인터넷 연결을 확인하거나 아래 주소를 직접 입력해 주세요.");
+    }
+    $("qrCode").replaceChildren(picture);
+    $("qrTitle").textContent = title;
+    $("qrAddress").textContent = url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    $("qr").showModal();
+  }
+  $("qrClose").addEventListener("click", () => $("qr").close());
+  $("detailQr").addEventListener("click", () => openQr(current.title, current.url));
+  $("drawerQr").addEventListener("click", () => {
+    // 내 컴퓨터에서 연 주소는 학생 기기에서 열리지 않습니다.
+    if (location.protocol !== "https:") showNotice("서랍 QR은 인터넷에 올린 주소로 열었을 때 쓸 수 있어요.");
+    else openQr(document.title, location.origin + location.pathname.replace(/index\.html$/, ""));
+  });
+
+  // ===== 전체화면 크게 실행 =====
+  // 다른 페이지 안에 넣는 것을 막아 둔 사이트. 막혔는지 자동으로 알아낼 수 없어 아는 곳만 적어 둡니다.
+  const NO_EMBED = ["claude.ai"];
+
+  function openRunner(app) {
+    const host = new URL(app.url).hostname;
+    const blocked = NO_EMBED.some((name) => host === name || host.endsWith("." + name));
+    $("runnerTitle").textContent = app.title;
+    $("runnerNewTab").href = app.url;
+    let content;
+    if (blocked) {
+      content = make("div", "runner-blocked");
+      const link = make("a", "", "새 탭에서 열기");
+      link.href = app.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.addEventListener("click", closeRunner);
+      content.append(make("div", "", "이 앱은 새 탭에서 열어 주세요."), link);
+    } else {
+      content = make("iframe");
+      content.title = app.title;
+      content.allow = "autoplay; fullscreen; clipboard-write";
+      content.src = app.url;
+    }
+    $("runnerStage").replaceChildren(content);
+    $("runner").showModal();
+    // 아이폰처럼 전체화면을 지원하지 않으면 창이 화면을 꽉 채운 상태로 둡니다.
+    if (!blocked && $("runnerScreen").requestFullscreen) {
+      $("runnerScreen").requestFullscreen().then(() => {
+        if (!$("runner").open) document.exitFullscreen();
+      }, () => {});
+    }
+  }
+  function closeRunner() {
+    $("runner").close();
+  }
+  $("runner").addEventListener("close", () => {
+    $("runnerStage").replaceChildren(); // 앱을 치워서 소리도 멈춥니다.
+    if (document.fullscreenElement) document.exitFullscreen();
+  });
+  // 전체화면에서 ESC를 누르면 앱 창도 함께 닫습니다.
+  $("runnerScreen").addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && $("runner").open) closeRunner();
+  });
+  $("runnerClose").addEventListener("click", closeRunner);
+  $("runnerNewTab").addEventListener("click", closeRunner);
+  $("detailFull").addEventListener("click", () => openRunner(current));
+
+  render();
+
+  // 아직 만들지 않은 기능을 누르면 안내합니다. (다음 단계에서 실제 기능으로 바뀝니다)
+  let noticeTimer;
+  function showNotice(text) {
+    // 팝업이 열려 있으면 그 안에 넣어야 안내가 가려지지 않습니다.
+    (document.querySelector("dialog[open]") || document.body).append($("notice"));
+    $("notice").textContent = text;
+    $("notice").classList.add("show");
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => $("notice").classList.remove("show"), 2200);
+  }
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-soon]");
+    if (target) showNotice(target.dataset.soon);
+  });
+</script>
+</body>
+</html>
