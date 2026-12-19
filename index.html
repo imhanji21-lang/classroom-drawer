@@ -323,8 +323,8 @@
     <label class="subject">과목 <select id="subject"></select></label>
     <ul class="cards" id="cards"></ul>
     <div class="empty" id="empty" hidden>
-      <p>여기에 맞는 앱이 아직 없어요.</p>
-      <button class="chalk-button" id="showAll" type="button">전체 보기</button>
+      <p id="emptyText" role="status"></p>
+      <button class="chalk-button" id="emptyButton" type="button"></button>
     </div>
     <p class="credit">만든이: 한계연 imhanji21@gmail.com</p>
   </main>
@@ -385,10 +385,13 @@
   integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 
 <script>
-  // ===== 임시 데이터: 4단계에서 구글 시트로 바뀝니다 =====
-  const TYPES = ["게임", "퀴즈", "수업 도구", "학급 경영", "기타"];
-  const SUBJECTS = ["국어", "영어", "수학", "사회", "과학", "창체", "기타"];
-  const APPS = [
+  // ===== 구글 시트 연결 =====
+  // Apps Script를 웹 앱으로 배포하고 받은 주소(…/exec). 비어 있으면 아래 예시 앱을 보여 줍니다.
+  const API_URL = "https://script.google.com/macros/s/AKfycbzw8gh3Ag27NsVxzgxn-hzvMN61MWtYW6mXXjQ58lL-WkWI-7U2uKVJ8qXNiZY217_NmA/exec";
+
+  let TYPES = ["게임", "퀴즈", "수업 도구", "학급 경영", "기타"];
+  let SUBJECTS = ["국어", "영어", "수학", "사회", "과학", "창체", "기타"];
+  let APPS = [
     { id: "1", title: "원소 기호 짝 맞추기", url: "https://example.com/elements", description: "원소 이름과 기호를 짝 맞추는 카드 게임",
       type: "게임", subject: "과학", grade: "중2", duration: "10분", tip: "도입 5분 복습용. 모둠 대항으로 하면 더 활발함",
       emoji: "🧪", color: "노랑", imageUrl: "" },
@@ -463,36 +466,72 @@
   // ===== 종류 탭 + 과목 필터 (빈 글자 = 전체) =====
   const filter = { type: "", subject: "" };
 
-  ["", ...TYPES].forEach((type) => {
-    const tab = make("button", "tab");
-    tab.type = "button";
-    tab.dataset.type = type;
-    tab.append(make("span", "", type || "전체"));
-    tab.addEventListener("click", () => {
-      filter.type = type;
-      render();
-      tab.scrollIntoView({ block: "nearest", inline: "center" });
-    });
-    $("tabs").append(tab);
-  });
-  ["", ...SUBJECTS].forEach((subject) => $("subject").append(new Option(subject || "전체 과목", subject)));
+  function buildFilters() {
+    $("tabs").replaceChildren(...["", ...TYPES].map((type) => {
+      const tab = make("button", "tab");
+      tab.type = "button";
+      tab.dataset.type = type;
+      tab.append(make("span", "", type || "전체"));
+      tab.addEventListener("click", () => {
+        filter.type = type;
+        render();
+        tab.scrollIntoView({ block: "nearest", inline: "center" });
+      });
+      return tab;
+    }));
+    $("subject").replaceChildren(...["", ...SUBJECTS].map((subject) => new Option(subject || "전체 과목", subject)));
+    // 시트에서 사라진 종류·과목을 고른 상태였다면 전체로 되돌립니다.
+    if (!TYPES.includes(filter.type)) filter.type = "";
+    if (!SUBJECTS.includes(filter.subject)) filter.subject = "";
+  }
   $("subject").addEventListener("change", (event) => {
     filter.subject = event.target.value;
     render();
   });
-  $("showAll").addEventListener("click", () => {
+  function showAll() {
     filter.type = filter.subject = "";
     render();
     $("tabs").firstElementChild.focus();
-  });
+  }
 
+  let state = "ready"; // loading(불러오는 중) · error(실패) · ready(완료)
   function render() {
-    const shown = APPS.filter((app) =>
+    const shown = state !== "ready" ? [] : APPS.filter((app) =>
       (!filter.type || app.type === filter.type) && (!filter.subject || app.subject === filter.subject));
     $("cards").replaceChildren(...shown.map(makeCard));
-    $("empty").hidden = shown.length > 0;
     $("subject").value = filter.subject;
     for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", String(tab.dataset.type === filter.type));
+
+    const [text, button, action] =
+      state === "loading" ? ["서랍을 여는 중이에요…"] :
+      state === "error" ? ["앱 목록을 불러오지 못했어요.", "다시 시도", load] :
+      APPS.length === 0 ? ["아직 등록된 앱이 없어요."] :
+      ["여기에 맞는 앱이 아직 없어요.", "전체 보기", showAll];
+    $("empty").hidden = shown.length > 0;
+    $("emptyText").textContent = text;
+    $("emptyButton").hidden = !button;
+    $("emptyButton").textContent = button || "";
+    $("emptyButton").onclick = action || null;
+  }
+
+  // 목록은 브라우저에 저장하지 않습니다. 비공개로 바꾼 앱이 남아 보이지 않게 하기 위해서입니다.
+  async function load() {
+    if (API_URL) {
+      state = "loading";
+      render();
+      try {
+        const response = await fetch(API_URL, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+        const data = await response.json();
+        if (!data.ok) throw new Error(data.error);
+        ({ apps: APPS, types: TYPES, subjects: SUBJECTS } = data);
+        state = "ready";
+      } catch (error) {
+        console.error("앱 목록 불러오기 실패:", error);
+        state = "error";
+      }
+    }
+    buildFilters();
+    render();
   }
 
   // ===== 앱 상세 팝업 =====
@@ -616,7 +655,8 @@
   $("runnerNewTab").addEventListener("click", closeRunner);
   $("detailFull").addEventListener("click", () => openRunner(current));
 
-  render();
+  buildFilters();
+  load();
 
   // 아직 만들지 않은 기능을 누르면 안내합니다. (다음 단계에서 실제 기능으로 바뀝니다)
   let noticeTimer;
